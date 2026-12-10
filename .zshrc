@@ -135,6 +135,12 @@ bindkey "\e[3;6~" kill-line
 # urxvt
 bindkey "\e[3@" kill-line
 
+# ── ctrl+g: edit the command line in nvim ───────────────────────────────────
+autoload -Uz edit-command-line
+zle -N edit-command-line
+### ctrl+g (shadows send-break, which ctrl+c already covers)
+bindkey '^G' edit-command-line
+
 # History
 export HISTFILE=~/.hist_zsh
 export HISTSIZE=100000
@@ -187,6 +193,15 @@ if command -v fzf &>/dev/null; then
   command -v bat &>/dev/null && export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers {}'"
   command -v eza &>/dev/null && export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always {} | head -100'"
   export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:3:wrap"
+
+  # Flag the pane while fzf runs so tmux's C-hjkl passes through (see .tmux.conf). Widget-spawned
+  # fzf stays in zsh's process group, so tmux's #{pane_current_command} only ever sees "zsh".
+  if [[ -n $TMUX_PANE ]]; then
+    fzf() {
+      tmux set -p -t "$TMUX_PANE" @in_fzf 1
+      { command fzf "$@" } always { tmux set -pu -t "$TMUX_PANE" @in_fzf }
+    }
+  fi
 
   # git **<TAB>: fuzzy branch/ref picker for ref-taking subcommands, else default path completion
   _fzf_complete_git() {
